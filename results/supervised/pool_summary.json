@@ -1,0 +1,46 @@
+{
+  "slice_size": 5000,
+  "slices": {
+    "train": 56,
+    "test": 11,
+    "val": 11
+  },
+  "flows_per_class": {
+    "test": {
+      "Benign": 21677,
+      "scanning": 9981,
+      "password": 4870,
+      "injection": 4959,
+      "ddos": 4848,
+      "dos": 1489,
+      "xss": 4874,
+      "mitm": 15,
+      "backdoor": 2169,
+      "ransomware": 118
+    },
+    "train": {
+      "Benign": 78803,
+      "scanning": 23699,
+      "password": 36198,
+      "injection": 15268,
+      "ddos": 57050,
+      "dos": 22017,
+      "xss": 39129,
+      "mitm": 819,
+      "backdoor": 4643,
+      "ransomware": 2374
+    },
+    "val": {
+      "Benign": 16573,
+      "scanning": 7859,
+      "password": 884,
+      "injection": 2821,
+      "ddos": 8525,
+      "dos": 3307,
+      "xss": 12139,
+      "mitm": 18,
+      "backdoor": 2795,
+      "ransomware": 79
+    }
+  }
+}
