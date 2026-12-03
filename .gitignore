@@ -12,3 +12,7 @@ data/
 *.joblib
 results/scores/
 results/alerts_demo.jsonl
+# Supervised experiments: large generated files
+results/supervised/preds/
+results/supervised/synth_*.npz
+results/supervised/logs/

@@ -1,0 +1,46 @@
+{
+  "target_per_class": 20000,
+  "needed": {
+    "scanning": 0,
+    "password": 0,
+    "injection": 4732,
+    "ddos": 0,
+    "dos": 0,
+    "xss": 0,
+    "mitm": 19181,
+    "backdoor": 15357,
+    "ransomware": 17626
+  },
+  "gan_fit_seconds": 1529,
+  "gan_steps": 3000,
+  "gan": {
+    "method": "gan",
+    "ks_mean": {
+      "injection": 0.29572445154190063,
+      "mitm": 0.2930431067943573,
+      "backdoor": 0.3984147906303406,
+      "ransomware": 0.3627132475376129
+    },
+    "detectability_auroc": 0.9999999999999999,
+    "tstr_macro_f1_val": 0.7523627314799902,
+    "trtr_macro_f1_val": 0.8202615390221124,
+    "nn_dist_median_synth": 1.03256356716156,
+    "nn_dist_median_real_val": 0.18871073424816132,
+    "share_synth_exact_copies": 0.0
+  },
+  "smote": {
+    "method": "smote",
+    "ks_mean": {
+      "injection": 0.007482259068638086,
+      "mitm": 0.013162569142878056,
+      "backdoor": 0.001339189475402236,
+      "ransomware": 0.00357526121661067
+    },
+    "detectability_auroc": 0.5676284983305935,
+    "tstr_macro_f1_val": 0.8195832198697961,
+    "trtr_macro_f1_val": 0.785622301718472,
+    "nn_dist_median_synth": 0.0,
+    "nn_dist_median_real_val": 0.15025644749403,
+    "share_synth_exact_copies": 0.59275
+  }
+}
