@@ -1,0 +1,6 @@
+model,L,params,train_step_s,epoch_min_500k_flows,infer_flows_per_s,peak_ram_mb,threads
+mamba-par,16,134556,1.6981,13.8,3468,663,4
+mamba-par,32,134556,2.6869,10.9,3630,1115,4
+mamba-par,64,134556,5.8653,11.9,3207,2216,4
+mamba-par,128,134556,11.8873,12.1,2288,4597,4
+mamba-par,256,134556,33.7149,17.1,2111,9526,4

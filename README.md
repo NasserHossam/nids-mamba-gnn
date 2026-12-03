@@ -1,137 +1,162 @@
-# NIDS: Anomaly Detection on Network Flows
+# NIDS: Mamba, Transformer and GNN Intrusion Detection on a CPU
 
-Anomaly-based network intrusion detection on NetFlow data. Detectors are trained on **benign traffic only** and evaluated against labelled attacks at fixed false-positive budgets.
+Supervised network intrusion detection on NetFlow data (NF-ToN-IoT-v2), comparing Time-Series Mamba, Vision Mamba, a Transformer, a graph neural network and a TCN, with GAN-generated flows to balance rare attack classes. Everything runs on a laptop CPU: Mamba is implemented in plain PyTorch, with no CUDA kernels.
 
-Models: Isolation Forest, One-Class SVM, dense autoencoder, TCN masked autoencoder.
-Thresholds: percentile, mean + k·std, MAD, and extreme-value (EVT) thresholds.
-Data: NF-ToN-IoT-v2 (main) and NF-UNSW-NB15-v2 (cross-dataset test). The data is **not** in this repository.
+This is **version 2** of the project. Version 1 (unsupervised TCN masked autoencoder with EVT thresholds) is kept under the tag [`v1-tcn-evt`](../../tree/v1-tcn-evt). See [Version 1](#version-1-unsupervised-tcn--evt) below.
 
-The full write-up (methods, results, limitations) is in the [project report](report/NIDS-TCN-EVT-Report.docx).
+- Results report (PDF): [reports/NIDS_Results_Report.pdf](reports/NIDS_Results_Report.pdf)
+- Version 1 report: [report/NIDS-TCN-EVT-Report.docx](report/NIDS-TCN-EVT-Report.docx)
 
 ## Main findings
 
-- **Near in time, within one network:** the flow-level autoencoder ranks attacks well (tune AUROC 0.953 ± 0.016 over five seeds). A percentile of benign validation scores gives a usable threshold, but a strict 1% budget catches almost nothing.
-- **Far in time:** every model is close to or below chance (test AUROC 0.39 to 0.52 for the flow-level models), and thresholds cannot fix it. The benign traffic itself changes: several duration and retransmission columns are almost always zero early in the file and common later.
-- **TCN masked autoencoder:** it misses scanning because repeated flows are easy to rebuild from their neighbours (Spearman 0.927 between window score and within-window dispersion). At window level it does not beat the flow-level autoencoder (tune AUROC 0.571 against 0.958), and fusing the two does not help.
-- **EVT:** it matches a plain percentile threshold in these runs.
-- **Cross-dataset (ToN-IoT to UNSW-NB15):** no transfer (AUROC 0.24 to 0.39), while an in-domain Isolation Forest reaches AUROC 0.943 on the same data.
+- **Context beats single flows.** Models that see a window of the same host's flows (Transformer, TCN, Mamba) or the IP graph (GNN) reach 0.80 to 0.83 test macro-F1 on average, against 0.77 for a per-flow MLP. The gain is largest on xss and injection.
+- **The Transformer is the most reliable model:** 0.832 ± 0.014 macro-F1 over 3 seeds, 2.1% benign false alarms, 4 minutes of training.
+- **Time-Series Mamba with GAN flows has the best single run (0.858).** On a CPU it trains 3 to 9 times slower than the Transformer.
+- **GAN balancing gives no gain larger than the seed-to-seed spread** for MLP, GNN, TCN and Transformer. On the GNN it lowers rare-class recall (0.71 to 0.63) and nearly doubles benign false alarms. Class weights and SMOTE do worse than no balancing on the MLP.
+- **The GAN's flows are useful but unrealistic:** a classifier trained only on them reaches 0.75 macro-F1 on real flows, but a detector separates them from real flows perfectly (AUROC 1.0). None are copies. SMOTE's flows look real because 59% are exact copies.
+- **mitm is never detected:** the test slices hold only 15 mitm flows.
+
+## Results
+
+Test macro-F1 on the same 55,000 test flows. Mean ± std over seeds 11, 12 and 13 where three runs exist.
+
+| Model | Balancing | Runs | Macro-F1 | Rare-class recall | Benign false alarms | Train time (min) |
+|---|---|---|---|---|---|---|
+| Time-Series Mamba | GAN | 1 | 0.858 | 0.712 | 2.7% | 35 |
+| Transformer | none | 3 | 0.832 ± 0.014 | 0.711 | 2.1% | 4 |
+| Transformer | GAN | 3 | 0.831 ± 0.028 | 0.707 | 2.8% | 7 |
+| Vision Mamba | GAN | 1 | 0.822 | 0.711 | 2.6% | 117 |
+| Time-Series Mamba | none | 1 | 0.818 | 0.719 | 3.0% | 13 |
+| GNN (E-GraphSAGE) | none | 3 | 0.811 ± 0.044 | 0.712 | 5.9% | 4 |
+| TCN | GAN | 3 | 0.811 ± 0.021 | 0.709 | 3.6% | 2 |
+| GNN (E-GraphSAGE) | GAN | 3 | 0.806 ± 0.019 | 0.629 | 10.9% | 5 |
+| TCN | none | 3 | 0.803 ± 0.003 | 0.711 | 3.2% | 2 |
+| Vision Mamba | none | 1 | 0.789 | 0.720 | 4.2% | 51 |
+| MLP | none | 3 | 0.771 ± 0.012 | 0.693 | 4.6% | 2 |
+| MLP | GAN | 3 | 0.771 ± 0.019 | 0.699 | 4.3% | 2 |
+| MLP | SMOTE | 1 | 0.733 | 0.703 | 7.2% | 2 |
+| MLP | class weights | 1 | 0.727 | 0.703 | 10.0% | 2 |
+
+Rare-class recall is the mean recall over injection, mitm, backdoor and ransomware, the four classes topped up with synthetic flows. Averaging the class probabilities of four models (Mamba + GAN, Transformer, Vision Mamba + GAN, GNN + GAN) gives 0.865; its members were chosen on test scores, so treat it as exploratory. Seeds 12 and 13 for the two Mamba models are in progress.
+
+Full tables: `results/supervised/summary.csv` (every run) and `results/supervised/summary_seeds.csv` (mean ± std).
+
+## How it works
+
+**Labelled pool.** The original train and validation splits are benign only, so labelled attacks come from the later rows. `scripts/build_pool.py` cuts that range into slices of 5,000 consecutive flows and assigns whole slices to train (56), validation (11) and test (11), so that every attack class appears in each split. All models use exactly these flows. Features are the 28 NetFlow v2 columns, `log1p`-scaled and clipped at ±5 standard deviations, with the scaler fitted on train slices only.
+
+**Four views of the same flows.**
+
+| View | Model | Input |
+|---|---|---|
+| Flow | MLP | one flow |
+| Sequence | Time-Series Mamba, Transformer, TCN | per-host window of 16 flows |
+| Image | Vision Mamba | the window as a 16 × 28 grid, cut into 1 × 14 patches, scanned by rows then columns |
+| Graph | E-GraphSAGE | one graph per slice: IP endpoints are nodes, flows are edges |
+
+**Class balancing.** `scripts/make_synth.py` trains a conditional WGAN-GP (`src/gan.py`) on attack flows and tops each rare class up to 20,000 training flows. SMOTE is the comparison. Synthetic flows enter training only. Window models get copies of real windows with the class's flows swapped for synthetic ones. The GNN gets synthetic edges between the endpoints of real edges of the same class.
+
+**Mamba on a CPU.** `src/mamba.py` implements the selective state-space scan in plain PyTorch, both as a sequential loop and as a parallel (Hillis-Steele) scan, with bidirectional layers and a streaming `step()`. `tests/test_mamba.py` checks the scan against a naive recurrence, causality and streaming. Per training epoch over 500,000 flows, Mamba takes 12 to 102 minutes depending on window length, against 1 to 3 minutes for the Transformer (`scripts/bench_cpu.py`, `results/cpu_benchmark*.csv`).
 
 ## Repository layout
 
 ```
-configs/     run configuration (seeds are set in the notebooks: 11, 22, 33, 44, 55)
-data/        NOT committed: raw CSVs, processed parquet splits, window tensors
-notebooks/   experiments, numbered in run order (see below)
-report/      report figures (report/figures/)
-results/     small result files (CSV, JSON); scores, scalers and weights are git-ignored
+configs/     run configuration
+data/        NOT committed: raw CSVs, processed parquet splits, the labelled pool
+notebooks/   version 1 experiments and data preparation (numbered in run order)
+report/      version 1 report and figures
+reports/     version 2 results report (PDF)
+results/     small result files; results/supervised/ holds version 2 runs
+scripts/     version 2 command-line experiments
 src/         shared code
-tests/       unit tests for the evaluation harness
+tests/       unit tests
 ```
 
-Shared code in `src/`:
+Version 2 code:
 
 | File | Purpose |
 |---|---|
-| `evaluation.py` | Metrics: AUROC, TPR at fixed FPR budgets, real FPR, macro-TPR, oracle thresholds |
-| `features.py` | Feature columns, `log1p` transform, clipped scaler |
-| `pipeline.py` | Streaming reads of the parquet splits and score-file writing |
-| `windows.py` | Per-host windows of 16 flows with padding masks and flow-to-window maps |
-| `tcn.py` | TCN masked autoencoder, masking and window scoring |
-| `thresholds.py` | Percentile, mean + k·std and MAD thresholds |
-| `evt.py` | Peaks-over-threshold fit of a generalized Pareto distribution |
-| `alerts.py` | `FlowDetector`: scores flows and emits JSON alerts |
+| `src/supervised.py` | Classes, window and graph builders, metrics, training loop |
+| `src/models_sup.py` | MLP, sequence classifier (Mamba / Transformer), TCN, Vision Mamba, E-GraphSAGE |
+| `src/mamba.py` | Pure-PyTorch Mamba: selective scan, mixer, layers |
+| `src/transformer.py` | Transformer encoder used by the sequence classifier |
+| `src/gan.py` | Conditional WGAN-GP for tabular flows, and SMOTE |
+| `scripts/build_pool.py` | Builds the labelled pool and its splits |
+| `scripts/make_synth.py` | Trains the GAN, makes GAN and SMOTE flows, runs the quality checks |
+| `scripts/run_supervised.py` | Trains and tests one model with one balancing method |
+| `scripts/summarize_supervised.py` | Collects every run into summary tables; optional fusion |
+| `scripts/bench_cpu.py` | CPU speed and memory benchmark, Transformer vs Mamba |
+| `scripts/run_*.sh` | The full experiment queues |
 
 ## Setup
 
-Python 3.12 is what the project was run with.
+Python 3.12.
 
 ```bash
 python -m venv nids-env
 source nids-env/bin/activate          # Windows: nids-env\Scripts\activate
 pip install -r requirements.txt
-python -m pytest tests -q             # evaluation harness tests
+python -m pytest tests -q
 ```
 
 ### Data
 
-1. Download **NF-ToN-IoT-v2** and **NF-UNSW-NB15-v2** (CSV) from the University of Queensland dataset page: https://www.cyber.uq.edu.au/project/machine-learning-based-nids-datasets
-2. Unzip them under `data/`. This folder is git-ignored.
-3. Edit the CSV paths at the top of `notebooks/01_explore.ipynb`, `02_make_splits.ipynb` and `16_prepare_unsw.ipynb` to match where the files are on your machine.
+1. Download **NF-ToN-IoT-v2** (CSV) from the University of Queensland dataset page: https://www.cyber.uq.edu.au/project/machine-learning-based-nids-datasets
+2. Unzip it under `data/` (git-ignored).
+3. Set the CSV path at the top of `notebooks/02_make_splits.ipynb` and run it. It writes the time-ordered splits to `data/processed/`.
 
-Academic use of the datasets requires citing the two papers listed on that page (references 1 and 2 in the report).
+Academic use of the dataset requires citing the papers listed on that page.
 
-## Running the notebooks
+## Running version 2
 
-Run them in this order. Each notebook is independent of kernel state apart from the files earlier notebooks write.
+From the repository root:
 
-| Notebook | What it does | Writes |
-|---|---|---|
-| `01_explore` | Class counts, columns, hosts, benign concentration | |
-| `02_make_splits` | Time-ordered train / val / tune / test splits with gaps | `data/processed/*.parquet` |
-| `03_m1_isolation_forest` | M1 baseline and benign-drift diagnostics | `results/scaler.joblib`, M1 scores |
-| `04_m3_autoencoder` | M3 autoencoder, v1 features | M3 v1 scores |
-| `05_m3_autoencoder_v2` | M3 with feature set v2 (drop near-constant columns, clip scaled values) | `results/scaler_v2.joblib`, M3 v2 scores |
-| `07_m2_ocsvm` | M2 One-Class SVM on a 20,000-flow subsample | M2 scores |
-| `06_compare_baselines` | Flow-level comparison table | `results/baseline_comparison.csv` |
-| `08_thresholds` | Percentile, mean + 3 std and MAD on the baseline scores | `results/threshold_comparison.csv` |
-| `09_evt` | EVT against percentile on flow-level scores | `results/evt_comparison.csv` |
-| `10_make_windows` | Per-host windows of 16 flows | `data/windows/*.npz` |
-| `11_m4_tcn` | M4 TCN masked autoencoder | `results/m4_tcn_seed11.pt`, M4 scores |
-| `12_window_level_comparison` | Window-level comparison, fusion, dispersion-only baseline | `results/window_level_comparison.csv`, `results/fusion_comparison.csv` |
-| `13_scanning_check` | Why M4 misses scanning | |
-| `14_evt_windows` | EVT on window-level scores | `results/evt_windows.csv` |
-| `15_multiseed` | Five seeds for M3 v2 and M4 | `results/ms_*_per_seed.csv` |
-| `16_prepare_unsw` | Convert NF-UNSW-NB15-v2 to parquet | `data/processed/unsw.parquet` |
-| `17_cross_dataset` | ToN-IoT models on UNSW (trains and saves M3 v2 weights if missing) | `results/cross_dataset_unsw.csv`, `results/m3v2_ae_seed11.pt` |
-| `18_unsw_control` | In-domain Isolation Forest on UNSW | |
-| `19_alert_demo` | Alert prototype and operating-point sweep | `results/alert_config.json`, `results/alerts_demo.jsonl` |
-| `20_figures` | Report figures | `report/figures/` |
-
-Notes:
-
-- Model weights (`*.pt`), scalers (`*.joblib`), parquet files and score files are git-ignored. Rerunning the notebooks above regenerates them.
-- Several steps read the large parquet files in chunks. Close other notebooks before running `10_make_windows`, `15_multiseed` and `17_cross_dataset`.
-- If you edit a file in `src/`, restart the notebook kernel (or use `importlib.reload`), because Python caches imports.
-
-## Alert prototype
-
-`src/alerts.py` loads the saved autoencoder and scaler, scores flows, and writes one JSON object per flow above a threshold taken from benign validation scores. `notebooks/19_alert_demo.ipynb` replays labelled flows in batches and prints the alert counts.
-
-```json
-{
-  "alert_id": "tune-7766125",
-  "emitted_at": "2026-11-15T21:05:37+00:00",
-  "flow_seq": 7766125,
-  "src_ip": "192.168.1.32",
-  "dst_ip": "192.168.1.1",
-  "dst_port": 53,
-  "protocol": 17,
-  "score": 0.00852,
-  "threshold": 0.00574,
-  "severity": "low",
-  "top_features": ["DNS_QUERY_TYPE", "DNS_QUERY_ID", "L7_PROTO"],
-  "model": "autoencoder-v2"
-}
+```bash
+python -m scripts.build_pool                     # labelled pool and splits
+python -m scripts.make_synth                     # GAN + SMOTE flows and quality checks (~25 min)
+python -m scripts.run_supervised --model transformer --arm gan --seed 11
+sh scripts/run_all_required.sh                   # every required run (several hours on a CPU)
+sh scripts/run_seeds.sh                          # seeds 12-13 for MLP, GNN, TCN, Transformer
+sh scripts/run_seeds_mamba.sh                    # seeds 12-13 for the Mamba models (~7 hours)
+python -m scripts.summarize_supervised --fuse mamba_gan,transformer_none,vmamba_gan,gnn_gan
 ```
 
-`flow_seq` is the flow's position in the capture, because the data has no timestamps. Severity is a heuristic based on how far the score is above the threshold. The prototype works near in time to the training data and does not hold far in time or on another network; at a 5% budget it also alerts on about 8% of benign flows, which is too many for unattended use.
+Models: `mlp`, `tcn`, `transformer`, `mamba`, `vmamba`, `gnn`. Balancing: `none`, `weights`, `smote`, `gan`. Add `--quick` for a small smoke run. Each run writes `results/supervised/<model>_<arm>_s<seed>.json`; test-set probabilities (`preds/`), synthetic flows and logs are git-ignored.
 
 ## Limitations
 
-- The datasets have no timestamps. Row order is assumed to be chronological, and every "time-ordered" claim depends on that.
-- Benign traffic comes from very few hosts, so the splits share hosts.
-- The v2 features, and the choice of the tune split as the main benchmark, were adopted after inspecting test statistics. They are disclosed as post-hoc, and the test split was never used to tune a model or a threshold.
-- Only M3 v2 and M4 were run with five seeds, and the TCN ablations were not run.
-- Only one cross-dataset direction (ToN-IoT to UNSW-NB15) was tested.
+- One dataset and one period of traffic; no test on later traffic or a second dataset yet.
+- The dataset has no timestamps, so row order stands in for time when building windows.
+- Window models train for 4 epochs because of CPU cost, which may understate Mamba more than the cheaper models.
+- Only 15 mitm flows in the test slices, so mitm cannot be evaluated.
+- The two Mamba models have one seed so far.
 
-## Scope changes
+## Version 1: unsupervised TCN + EVT
 
-M5 contrastive encoder, the Transformer variant, TLS/JA4 features, evasion experiments and SPOT/DSPOT streaming were cut to keep the core finishable.
+The first version trained detectors on **benign traffic only** (Isolation Forest, One-Class SVM, dense autoencoder, TCN masked autoencoder) and set alert thresholds with percentile, mean + k·std, MAD and extreme-value (EVT) methods. The code and notebooks are still here; the exact state of that submission is the tag [`v1-tcn-evt`](../../tree/v1-tcn-evt), and the write-up is the [version 1 report](report/NIDS-TCN-EVT-Report.docx).
 
-## Running the demo
+Version 1 findings:
 
-1. Run notebooks 03, 05 and 11 once (they create the scalers and model weights), or `17_cross_dataset` cell 1 to retrain the autoencoder weights.
-2. Open `notebooks/19_alert_demo.ipynb`, restart the kernel and click **Run All**.
-3. The notebook calibrates the threshold on benign validation flows, replays 50,000 labelled flows in batches, prints the alert counts and one JSON alert, and shows the alert rate at several budgets.
+- Near in time, the flow-level autoencoder ranks attacks well (tune AUROC 0.953 ± 0.016 over five seeds).
+- Far in time, every model is close to or below chance (test AUROC 0.39 to 0.52), because the benign traffic itself changes.
+- The TCN masked autoencoder misses scanning, since repeated flows are easy to rebuild from their neighbours.
+- EVT matches a plain percentile threshold.
+- No transfer from ToN-IoT to UNSW-NB15 (AUROC 0.24 to 0.39).
 
-The demo uses the tune split on purpose: the threshold holds there, and it does not hold on the later test split (see Limitations).
+Version 1 notebooks, in run order:
+
+| Notebook | What it does |
+|---|---|
+| `01_explore` | Class counts, columns, hosts |
+| `02_make_splits` | Time-ordered train / val / tune / test splits (also needed by version 2) |
+| `03_m1_isolation_forest` | Isolation Forest baseline |
+| `04_m3_autoencoder`, `05_m3_autoencoder_v2` | Dense autoencoder, feature sets v1 and v2 |
+| `07_m2_ocsvm` | One-Class SVM |
+| `06_compare_baselines` | Flow-level comparison |
+| `08_thresholds`, `09_evt` | Threshold methods and EVT |
+| `10_make_windows`, `11_m4_tcn` | Per-host windows and the TCN masked autoencoder |
+| `12_window_level_comparison`, `13_scanning_check`, `14_evt_windows` | Window-level results |
+| `15_multiseed` | Five seeds |
+| `16_prepare_unsw`, `17_cross_dataset`, `18_unsw_control` | Cross-dataset test |
+| `19_alert_demo` | JSON alert prototype (`src/alerts.py`) |
+| `20_figures` | Report figures |
