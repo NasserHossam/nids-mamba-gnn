@@ -9,35 +9,35 @@ This is **version 2** of the project. Version 1 (unsupervised TCN masked autoenc
 
 ## Main findings
 
-- **Context beats single flows.** Models that see a window of the same host's flows (Transformer, TCN, Mamba) or the IP graph (GNN) reach 0.80 to 0.83 test macro-F1 on average, against 0.77 for a per-flow MLP. The gain is largest on xss and injection.
-- **The Transformer is the most reliable model:** 0.832 ± 0.014 macro-F1 over 3 seeds, 2.1% benign false alarms, 4 minutes of training.
-- **Time-Series Mamba with GAN flows has the best single run (0.858).** On a CPU it trains 3 to 9 times slower than the Transformer.
-- **GAN balancing gives no gain larger than the seed-to-seed spread** for MLP, GNN, TCN and Transformer. On the GNN it lowers rare-class recall (0.71 to 0.63) and nearly doubles benign false alarms. Class weights and SMOTE do worse than no balancing on the MLP.
+- **Context beats single flows.** Models that see a window of the same host's flows (Transformer, TCN, Mamba) or the IP graph (GNN) reach 0.80 to 0.84 test macro-F1 on average, against 0.77 for a per-flow MLP. The gain is largest on xss and injection.
+- **Time-Series Mamba and the Transformer are tied at the top:** Mamba + GAN 0.839 ± 0.023 and Transformer 0.832 ± 0.014 macro-F1 over 3 seeds; the gap is smaller than the seed spread. The Transformer has the fewest benign false alarms (2.1%) and trains in 4 minutes; Mamba trains 3 to 9 times slower on a CPU. Mamba + GAN also has the best single run (0.858).
+- **Vision Mamba is close behind** (0.826 ± 0.025 with GAN) but is the slowest model to train.
+- **GAN balancing gives no gain larger than the seed-to-seed spread** for any of the six models (at most +0.009 on the mean). On the GNN it lowers rare-class recall (0.71 to 0.63) and nearly doubles benign false alarms. Class weights and SMOTE do worse than no balancing on the MLP.
 - **The GAN's flows are useful but unrealistic:** a classifier trained only on them reaches 0.75 macro-F1 on real flows, but a detector separates them from real flows perfectly (AUROC 1.0). None are copies. SMOTE's flows look real because 59% are exact copies.
 - **mitm is never detected:** the test slices hold only 15 mitm flows.
 
 ## Results
 
-Test macro-F1 on the same 55,000 test flows. Mean ± std over seeds 11, 12 and 13 where three runs exist.
+Test macro-F1 on the same 55,000 test flows. Mean ± std over seeds 11, 12 and 13 where three runs exist. Train time is from seed 11; the later Mamba seeds shared the CPU with other jobs, so their times are not comparable.
 
 | Model | Balancing | Runs | Macro-F1 | Rare-class recall | Benign false alarms | Train time (min) |
 |---|---|---|---|---|---|---|
-| Time-Series Mamba | GAN | 1 | 0.858 | 0.712 | 2.7% | 35 |
+| Time-Series Mamba | GAN | 3 | 0.839 ± 0.023 | 0.705 | 3.2% | 35 |
 | Transformer | none | 3 | 0.832 ± 0.014 | 0.711 | 2.1% | 4 |
+| Time-Series Mamba | none | 3 | 0.832 ± 0.013 | 0.721 | 3.0% | 13 |
 | Transformer | GAN | 3 | 0.831 ± 0.028 | 0.707 | 2.8% | 7 |
-| Vision Mamba | GAN | 1 | 0.822 | 0.711 | 2.6% | 117 |
-| Time-Series Mamba | none | 1 | 0.818 | 0.719 | 3.0% | 13 |
+| Vision Mamba | GAN | 3 | 0.826 ± 0.025 | 0.712 | 2.5% | 117 |
+| Vision Mamba | none | 3 | 0.817 ± 0.026 | 0.710 | 2.8% | 51 |
 | GNN (E-GraphSAGE) | none | 3 | 0.811 ± 0.044 | 0.712 | 5.9% | 4 |
 | TCN | GAN | 3 | 0.811 ± 0.021 | 0.709 | 3.6% | 2 |
 | GNN (E-GraphSAGE) | GAN | 3 | 0.806 ± 0.019 | 0.629 | 10.9% | 5 |
 | TCN | none | 3 | 0.803 ± 0.003 | 0.711 | 3.2% | 2 |
-| Vision Mamba | none | 1 | 0.789 | 0.720 | 4.2% | 51 |
 | MLP | none | 3 | 0.771 ± 0.012 | 0.693 | 4.6% | 2 |
 | MLP | GAN | 3 | 0.771 ± 0.019 | 0.699 | 4.3% | 2 |
 | MLP | SMOTE | 1 | 0.733 | 0.703 | 7.2% | 2 |
 | MLP | class weights | 1 | 0.727 | 0.703 | 10.0% | 2 |
 
-Rare-class recall is the mean recall over injection, mitm, backdoor and ransomware, the four classes topped up with synthetic flows. Averaging the class probabilities of four models (Mamba + GAN, Transformer, Vision Mamba + GAN, GNN + GAN) gives 0.865; its members were chosen on test scores, so treat it as exploratory. Seeds 12 and 13 for the two Mamba models are in progress.
+Rare-class recall is the mean recall over injection, mitm, backdoor and ransomware, the four classes topped up with synthetic flows. Averaging the class probabilities of four models (Mamba + GAN, Transformer, Vision Mamba + GAN, GNN + GAN) gives 0.865; its members were chosen on test scores, so treat it as exploratory.
 
 Full tables: `results/supervised/summary.csv` (every run) and `results/supervised/summary_seeds.csv` (mean ± std).
 
@@ -129,7 +129,7 @@ Models: `mlp`, `tcn`, `transformer`, `mamba`, `vmamba`, `gnn`. Balancing: `none`
 - The dataset has no timestamps, so row order stands in for time when building windows.
 - Window models train for 4 epochs because of CPU cost, which may understate Mamba more than the cheaper models.
 - Only 15 mitm flows in the test slices, so mitm cannot be evaluated.
-- The two Mamba models have one seed so far.
+- Three seeds per model is enough to show that the top models overlap, not to rank them.
 
 ## Version 1: unsupervised TCN + EVT
 
