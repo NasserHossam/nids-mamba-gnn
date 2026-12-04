@@ -8,11 +8,11 @@ four models (sequence, image, graph, flow baseline) use exactly the same flows.
 
 Writes data/processed/pool.parquet and results/supervised/pool_summary.json.
 """
-import json
+import argparse, json
 import numpy as np, pandas as pd, pyarrow.parquet as pq
 from src.features import ClippedScaler, to_matrix
 from src.pipeline import DATA, RESULTS
-from src.supervised import CLASSES, FEATURES, SLICE
+from src.supervised import CLASSES, FEATURES, SLICE, SPLITS, out_dir, pool_path
 
 PER_CLASS = 8            # slices sampled per class (more for none: union is deduped)
 SEED = 11
@@ -20,7 +20,13 @@ OUT = RESULTS / "supervised"
 
 
 def main():
-    OUT.mkdir(parents=True, exist_ok=True)
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--split", default="random", choices=SPLITS,
+                    help="random: slices shuffled within each class group; time: earliest 70%% of "
+                         "each group's slices train, next 15%% val, latest 15%% test")
+    a = ap.parse_args()
+    out_dir_ = out_dir(a.split)
+    out_dir_.mkdir(parents=True, exist_ok=True)
     rng = np.random.default_rng(SEED)
     meta = pd.concat([pd.read_parquet(DATA / f"{s}.parquet", columns=["row_id", "Attack"])
                       for s in ("tune", "test")], ignore_index=True)
@@ -46,10 +52,13 @@ def main():
     group = sub.apply(lambda r: next(c for c in rarest_first if r[c] > 0), axis=1)
     split = {}
     for g, ids in group.groupby(group):
-        ids = rng.permutation(ids.index.to_numpy())
         n = len(ids)
         n_te = max(1, round(0.15 * n)) if n >= 3 else 0
         n_va = max(1, round(0.15 * n)) if n >= 3 else 0
+        if a.split == "time":                      # slice ids grow with row order = time
+            ids = np.sort(ids.index.to_numpy())[::-1]   # latest first -> test, then val
+        else:
+            ids = rng.permutation(ids.index.to_numpy())
         for i, s in enumerate(ids):
             split[s] = "test" if i < n_te else "val" if i < n_te + n_va else "train"
 
@@ -82,14 +91,14 @@ def main():
     out["IPV4_SRC_ADDR"] = out["IPV4_SRC_ADDR"].astype(str)
     out["IPV4_DST_ADDR"] = out["IPV4_DST_ADDR"].astype(str)
     out["split"] = out["split"].astype(str)
-    out.to_parquet(DATA / "pool.parquet", index=False)
+    out.to_parquet(pool_path(a.split), index=False)
 
     summary = {
         "slice_size": SLICE, "slices": {k: int(v) for k, v in pd.Series(split).value_counts().items()},
         "flows_per_class": {sp: {CLASSES[k]: int(v) for k, v in g["y"].value_counts().sort_index().items()}
                             for sp, g in out.groupby("split")},
     }
-    (OUT / "pool_summary.json").write_text(json.dumps(summary, indent=2))
+    (out_dir_ / "pool_summary.json").write_text(json.dumps(summary, indent=2))
     print(json.dumps(summary, indent=2))
 
 

@@ -16,7 +16,7 @@ import numpy as np, pandas as pd, torch
 from src.models_sup import EGraphSAGE, FlowMLP, SeqClassifier, TCNClassifier, VisionMambaClassifier
 from src.pipeline import DATA, RESULTS
 from src.supervised import (CLASSES, FEATURES, F_DIM, N_CLASSES, class_weights, evaluate,
-                            make_graphs, make_windows, save_json, train_model)
+                            make_graphs, make_windows, out_dir, pool_path, save_json, train_model, SPLITS)
 
 OUT = RESULTS / "supervised"
 EPOCHS = {"mlp": 15, "gnn": 40, "mamba": 4, "transformer": 4, "vmamba": 4, "tcn": 4}
@@ -107,7 +107,9 @@ def main():
     ap.add_argument("--epochs", type=int)
     ap.add_argument("--seed", type=int, default=11)
     ap.add_argument("--quick", action="store_true", help="tiny smoke run")
+    ap.add_argument("--split", default="random", choices=SPLITS)
     a = ap.parse_args()
+    OUT = out_dir(a.split)
     torch.manual_seed(a.seed)
     rng = np.random.default_rng(a.seed)
     epochs = a.epochs or EPOCHS[a.model]
@@ -117,7 +119,7 @@ def main():
     def log(s):
         print(s, flush=True); log_lines.append(s)
 
-    pool = pd.read_parquet(DATA / "pool.parquet")
+    pool = pd.read_parquet(pool_path(a.split))
     split = {s: g.reset_index(drop=True) for s, g in pool.groupby("split")}
     if a.quick:
         for s in split:

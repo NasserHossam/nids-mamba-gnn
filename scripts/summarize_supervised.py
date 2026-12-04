@@ -5,7 +5,7 @@ class probabilities (same test flows, same order)."""
 import argparse, json
 import numpy as np, pandas as pd
 from src.pipeline import RESULTS
-from src.supervised import CLASSES, evaluate
+from src.supervised import CLASSES, SPLITS, evaluate, out_dir
 
 OUT = RESULTS / "supervised"
 
@@ -44,7 +44,10 @@ def seed_table():
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--fuse", action="append", default=[])
+    ap.add_argument("--split", default="random", choices=SPLITS)
     a = ap.parse_args()
+    global OUT
+    OUT = out_dir(a.split)
     rows, preds = [], {}
     for f in sorted((OUT / "preds").glob("*_s11.npz")):
         name = f.stem[:-4]

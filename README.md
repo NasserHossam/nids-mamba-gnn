@@ -41,6 +41,10 @@ Rare-class recall is the mean recall over injection, mitm, backdoor and ransomwa
 
 Full tables: `results/supervised/summary.csv` (every run) and `results/supervised/summary_seeds.csv` (mean ± std).
 
+### Later traffic (time-ordered split)
+
+Re-splitting the same 78 slices by time (within each attack group: earliest 70% train, next 15% validation, latest 15% test) halves every model's macro-F1: 0.36 to 0.42, against 0.75 to 0.84 on the random split (seed 11, one run each). Models still flag 79% to 92% of later attacks as attacks but often name the wrong type: most later dos and mitm flows are labelled benign. The context models no longer beat the MLP. Results are in `results/supervised_time/`; rerun with `python -m scripts.build_pool --split time` then `sh scripts/run_time_split.sh`.
+
 ## How it works
 
 **Labelled pool.** The original train and validation splits are benign only, so labelled attacks come from the later rows. `scripts/build_pool.py` cuts that range into slices of 5,000 consecutive flows and assigns whole slices to train (56), validation (11) and test (11), so that every attack class appears in each split. All models use exactly these flows. Features are the 28 NetFlow v2 columns, `log1p`-scaled and clipped at ±5 standard deviations, with the scaler fitted on train slices only.
@@ -118,6 +122,8 @@ python -m scripts.run_supervised --model transformer --arm gan --seed 11
 sh scripts/run_all_required.sh                   # every required run (several hours on a CPU)
 sh scripts/run_seeds.sh                          # seeds 12-13 for MLP, GNN, TCN, Transformer
 sh scripts/run_seeds_mamba.sh                    # seeds 12-13 for the Mamba models (~7 hours)
+python -m scripts.build_pool --split time        # time-ordered split (later-traffic test)
+sh scripts/run_time_split.sh                     # GAN refit + MLP, TCN, Transformer, GNN on it (~1 hour)
 python -m scripts.summarize_supervised --fuse mamba_gan,transformer_none,vmamba_gan,gnn_gan
 ```
 
@@ -125,7 +131,7 @@ Models: `mlp`, `tcn`, `transformer`, `mamba`, `vmamba`, `gnn`. Balancing: `none`
 
 ## Limitations
 
-- One dataset and one period of traffic; no test on later traffic or a second dataset yet.
+- One dataset. On later traffic (time-ordered split) macro-F1 drops to about 0.4, so the headline numbers hold only for traffic like the training period.
 - The dataset has no timestamps, so row order stands in for time when building windows.
 - Window models train for 4 epochs because of CPU cost, which may understate Mamba more than the cheaper models.
 - Only 15 mitm flows in the test slices, so mitm cannot be evaluated.
