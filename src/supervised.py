@@ -18,6 +18,17 @@ FEATURES = ['L4_DST_PORT', 'PROTOCOL', 'L7_PROTO', 'IN_BYTES', 'IN_PKTS', 'OUT_B
             'NUM_PKTS_128_TO_256_BYTES', 'TCP_WIN_MAX_IN', 'TCP_WIN_MAX_OUT', 'DNS_QUERY_ID',
             'DNS_QUERY_TYPE', 'DNS_TTL_ANSWER']           # feature set v2 (28 columns)
 F_DIM = len(FEATURES)
+SPLITS = ("random", "time")   # how pool slices are assigned to train / val / test
+
+
+def pool_path(split="random"):
+    from src.pipeline import DATA
+    return DATA / ("pool.parquet" if split == "random" else f"pool_{split}.parquet")
+
+
+def out_dir(split="random"):
+    from src.pipeline import RESULTS
+    return RESULTS / ("supervised" if split == "random" else f"supervised_{split}")
 
 
 # ---------- sequence / image view ----------

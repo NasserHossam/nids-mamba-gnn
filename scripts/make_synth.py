@@ -12,7 +12,7 @@ from sklearn.metrics import f1_score, roc_auc_score
 from sklearn.neighbors import NearestNeighbors
 from src.gan import CondTabularGAN, needed, smote
 from src.pipeline import DATA, RESULTS
-from src.supervised import CLASSES, FEATURES, N_CLASSES, save_json
+from src.supervised import CLASSES, FEATURES, N_CLASSES, SPLITS, out_dir, pool_path, save_json
 
 OUT = RESULTS / "supervised"
 
@@ -56,10 +56,12 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--steps", type=int, default=3000)
     ap.add_argument("--target", type=int, default=20000)
+    ap.add_argument("--split", default="random", choices=SPLITS)
     a = ap.parse_args()
+    OUT = out_dir(a.split); OUT.mkdir(parents=True, exist_ok=True)
     rng = np.random.default_rng(11)
 
-    pool = pd.read_parquet(DATA / "pool.parquet")
+    pool = pd.read_parquet(pool_path(a.split))
     tr, va = pool[pool.split == "train"], pool[pool.split == "val"]
     xtr, ytr = tr[FEATURES].to_numpy(np.float32), tr["y"].to_numpy()
     xva, yva = va[FEATURES].to_numpy(np.float32), va["y"].to_numpy()
