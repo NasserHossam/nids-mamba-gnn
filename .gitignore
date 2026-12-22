@@ -10,9 +10,9 @@ data/
 # Generated files
 *.parquet
 *.joblib
-results/scores/
-results/alerts_demo.jsonl
+v1_autoencoder_tcn/results/scores/
+v1_autoencoder_tcn/results/alerts_demo.jsonl
 # Supervised experiments: large generated files
-results/supervised*/preds/
-results/supervised*/synth_*.npz
-results/supervised*/logs/
+v2_mamba_transformer_gnn/results/supervised*/preds/
+v2_mamba_transformer_gnn/results/supervised*/synth_*.npz
+v2_mamba_transformer_gnn/results/supervised*/logs/
