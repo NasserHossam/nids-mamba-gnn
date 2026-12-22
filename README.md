@@ -11,6 +11,7 @@ The repository holds both versions of the project, each in its own self-containe
 
 The sections below describe version 2. See [Version 1](#version-1-unsupervised-tcn--evt) at the end.
 
+- All code, results and charts in one notebook, no training or dataset needed: [NIDS_Full_Notebook.ipynb](NIDS_Full_Notebook.ipynb)
 - Results report (PDF): [v2_mamba_transformer_gnn/reports/NIDS_Results_Report.pdf](v2_mamba_transformer_gnn/reports/NIDS_Results_Report.pdf)
 - Version 1 report: [v1_autoencoder_tcn/report/NIDS-TCN-EVT-Report.docx](v1_autoencoder_tcn/report/NIDS-TCN-EVT-Report.docx)
 

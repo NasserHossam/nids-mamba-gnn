@@ -1,0 +1,12 @@
+model,training,metric,near / same period,later traffic,change
+v1: Isolation Forest,unsupervised,AUROC (chance 0.5),0.806,0.52,-0.28600000000000003
+v1: One-Class SVM,unsupervised,AUROC (chance 0.5),0.868,0.391,-0.477
+v1: autoencoder v2,unsupervised,AUROC (chance 0.5),0.953,0.395,-0.5579999999999999
+v2: Transformer,supervised,"macro-F1, 10 classes",0.8358269402322861,0.37936861100864167,-0.45645832922364443
+v2: TCN + GAN,supervised,"macro-F1, 10 classes",0.8355030558508861,0.3668812250732404,-0.46862183077764574
+v2: GNN (E-GraphSAGE) + GAN,supervised,"macro-F1, 10 classes",0.8211120152336221,0.3946076265060256,-0.4265043887275965
+v2: TCN,supervised,"macro-F1, 10 classes",0.8003383124419734,0.37498014874340935,-0.42535816369856405
+v2: Transformer + GAN,supervised,"macro-F1, 10 classes",0.7999356701706769,0.4212784106800268,-0.3786572594906501
+v2: MLP,supervised,"macro-F1, 10 classes",0.7631493971950363,0.3596217182706176,-0.40352767892441865
+v2: GNN (E-GraphSAGE),supervised,"macro-F1, 10 classes",0.760822241347584,0.39734630600154935,-0.3634759353460347
+v2: MLP + GAN,supervised,"macro-F1, 10 classes",0.7504282653243751,0.4007881038081303,-0.34964016151624483
