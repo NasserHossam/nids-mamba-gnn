@@ -2,10 +2,17 @@
 
 Supervised network intrusion detection on NetFlow data (NF-ToN-IoT-v2), comparing Time-Series Mamba, Vision Mamba, a Transformer, a graph neural network and a TCN, with GAN-generated flows to balance rare attack classes. Everything runs on a laptop CPU: Mamba is implemented in plain PyTorch, with no CUDA kernels.
 
-This is **version 2** of the project. Version 1 (unsupervised TCN masked autoencoder with EVT thresholds) is kept under the tag [`v1-tcn-evt`](../../tree/v1-tcn-evt). See [Version 1](#version-1-unsupervised-tcn--evt) below.
+The repository holds both versions of the project, each in its own self-contained folder:
 
-- Results report (PDF): [reports/NIDS_Results_Report.pdf](reports/NIDS_Results_Report.pdf)
-- Version 1 report: [report/NIDS-TCN-EVT-Report.docx](report/NIDS-TCN-EVT-Report.docx)
+| Folder | Version | Models |
+|---|---|---|
+| [`v1_autoencoder_tcn/`](v1_autoencoder_tcn) | 1: unsupervised, trained on benign traffic only | Isolation Forest, One-Class SVM, dense autoencoder, TCN masked autoencoder, EVT thresholds |
+| [`v2_mamba_transformer_gnn/`](v2_mamba_transformer_gnn) | 2: supervised, names the attack type | Time-Series Mamba, Vision Mamba, Transformer, GNN, TCN and MLP classifiers, GAN balancing |
+
+The sections below describe version 2. See [Version 1](#version-1-unsupervised-tcn--evt) at the end.
+
+- Results report (PDF): [v2_mamba_transformer_gnn/reports/NIDS_Results_Report.pdf](v2_mamba_transformer_gnn/reports/NIDS_Results_Report.pdf)
+- Version 1 report: [v1_autoencoder_tcn/report/NIDS-TCN-EVT-Report.docx](v1_autoencoder_tcn/report/NIDS-TCN-EVT-Report.docx)
 
 ## Main findings
 
@@ -65,16 +72,22 @@ Re-splitting the same 78 slices by time (within each attack group: earliest 70% 
 ## Repository layout
 
 ```
-configs/     run configuration
-data/        NOT committed: raw CSVs, processed parquet splits, the labelled pool
-notebooks/   version 1 experiments and data preparation (numbered in run order)
-report/      version 1 report and figures
-reports/     version 2 results report (PDF)
-results/     small result files; results/supervised/ holds version 2 runs
-scripts/     version 2 command-line experiments
-src/         shared code
-tests/       unit tests
+data/                       NOT committed, shared: raw CSVs, processed splits, the labelled pools
+v1_autoencoder_tcn/         version 1 (unsupervised)
+    notebooks/              experiments and data preparation (numbered in run order)
+    src/                    features, TCN, windows, thresholds, EVT, alerts
+    results/                result tables, trained weights
+    report/                 report and figures
+    tests/
+v2_mamba_transformer_gnn/   version 2 (supervised)
+    src/                    models, GAN, training loop
+    scripts/                command-line experiments
+    results/                supervised/ (random split), supervised_time/ (later traffic), CPU benchmark
+    reports/                results report, slides, proposal
+    tests/
 ```
+
+Each folder has its own `src` package; `features.py`, `tcn.py` and the path settings in `pipeline.py` exist in both so that neither version depends on the other. Paths named below are relative to `v2_mamba_transformer_gnn/` unless they say otherwise.
 
 Version 2 code:
 
@@ -100,22 +113,24 @@ Python 3.12.
 python -m venv nids-env
 source nids-env/bin/activate          # Windows: nids-env\Scripts\activate
 pip install -r requirements.txt
-python -m pytest tests -q
+(cd v1_autoencoder_tcn && python -m pytest tests -q)
+(cd v2_mamba_transformer_gnn && python -m pytest tests -q)
 ```
 
 ### Data
 
 1. Download **NF-ToN-IoT-v2** (CSV) from the University of Queensland dataset page: https://www.cyber.uq.edu.au/project/machine-learning-based-nids-datasets
 2. Unzip it under `data/` (git-ignored).
-3. Set the CSV path at the top of `notebooks/02_make_splits.ipynb` and run it. It writes the time-ordered splits to `data/processed/`.
+3. Set the CSV path at the top of `v1_autoencoder_tcn/notebooks/02_make_splits.ipynb` and run it. It writes the time-ordered splits to `data/processed/`.
 
 Academic use of the dataset requires citing the papers listed on that page.
 
 ## Running version 2
 
-From the repository root:
+From the version 2 folder:
 
 ```bash
+cd v2_mamba_transformer_gnn
 python -m scripts.build_pool                     # labelled pool and splits
 python -m scripts.make_synth                     # GAN + SMOTE flows and quality checks (~25 min)
 python -m scripts.run_supervised --model transformer --arm gan --seed 11
@@ -139,7 +154,7 @@ Models: `mlp`, `tcn`, `transformer`, `mamba`, `vmamba`, `gnn`. Balancing: `none`
 
 ## Version 1: unsupervised TCN + EVT
 
-The first version trained detectors on **benign traffic only** (Isolation Forest, One-Class SVM, dense autoencoder, TCN masked autoencoder) and set alert thresholds with percentile, mean + k·std, MAD and extreme-value (EVT) methods. The code and notebooks are still here; the exact state of that submission is the tag [`v1-tcn-evt`](../../tree/v1-tcn-evt), and the write-up is the [version 1 report](report/NIDS-TCN-EVT-Report.docx).
+The first version trained detectors on **benign traffic only** (Isolation Forest, One-Class SVM, dense autoencoder, TCN masked autoencoder) and set alert thresholds with percentile, mean + k·std, MAD and extreme-value (EVT) methods. The code, notebooks and results are in [`v1_autoencoder_tcn/`](v1_autoencoder_tcn); the exact state of that submission is the tag [`v1-tcn-evt`](../../tree/v1-tcn-evt), and the write-up is the [version 1 report](v1_autoencoder_tcn/report/NIDS-TCN-EVT-Report.docx).
 
 Version 1 findings:
 
@@ -164,5 +179,5 @@ Version 1 notebooks, in run order:
 | `12_window_level_comparison`, `13_scanning_check`, `14_evt_windows` | Window-level results |
 | `15_multiseed` | Five seeds |
 | `16_prepare_unsw`, `17_cross_dataset`, `18_unsw_control` | Cross-dataset test |
-| `19_alert_demo` | JSON alert prototype (`src/alerts.py`) |
+| `19_alert_demo` | JSON alert prototype (`v1_autoencoder_tcn/src/alerts.py`) |
 | `20_figures` | Report figures |

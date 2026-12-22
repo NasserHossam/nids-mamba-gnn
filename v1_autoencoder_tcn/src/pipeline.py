@@ -3,7 +3,7 @@ import numpy as np, pandas as pd, pyarrow.parquet as pq, joblib
 from src.features import to_matrix
 
 ROOT = Path(__file__).resolve().parent.parent
-DATA = ROOT / "data" / "processed"
+DATA = ROOT.parent / "data" / "processed"   # shared by both versions
 RESULTS = ROOT / "results"
 
 
