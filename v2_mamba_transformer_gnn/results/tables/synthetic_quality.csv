@@ -1,0 +1,6 @@
+check,GAN,SMOTE
+real-vs-synthetic AUROC (0.5 = indistinguishable),0.9999999999999999,0.5676284983305935
+"train on synthetic, macro-F1 on real",0.7523627314799902,0.8195832198697961
+"train on real, macro-F1 on real",0.8202615390221124,0.785622301718472
+exact copies of real flows,0.0,0.59275
+median distance to nearest real flow,1.03256356716156,0.0
