@@ -3,6 +3,7 @@ data views built from the labelled pool, metrics and the training loop."""
 import json, time
 import numpy as np, pandas as pd, torch, torch.nn as nn
 from sklearn.metrics import f1_score, precision_recall_fscore_support
+from src.optim import make_ema, make_optimizer, make_scheduler
 
 CLASSES = ["Benign", "scanning", "password", "injection", "ddos", "dos", "xss",
            "mitm", "backdoor", "ransomware"]
@@ -106,12 +107,22 @@ def class_weights(y):
 
 # ---------- training loop ----------
 
-def train_model(model, batches_fn, val_fn, epochs, lr=2e-3, weight=None, log=print, seed=11):
+def train_model(model, batches_fn, val_fn, epochs, lr=None, weight=None, log=print, seed=11,
+                optimizer="adamw", scheduler="none", steps_per_epoch=None, weight_decay=1e-4,
+                label_smoothing=0.0, ema=0.0):
     """batches_fn(epoch) yields (inputs_tuple, targets); targets use -1 for ignore.
-    val_fn(model) returns validation macro-F1. Keeps the best epoch."""
+    val_fn(model) returns validation macro-F1. Keeps the best epoch.
+    The defaults (AdamW at 2e-3, constant lr) are the setup of the reported results.
+    steps_per_epoch is needed by the schedulers. ema > 0 validates and keeps a
+    moving average of the weights with that decay."""
     torch.manual_seed(seed)
-    opt = torch.optim.AdamW(model.parameters(), lr, weight_decay=1e-4)
-    loss_fn = nn.CrossEntropyLoss(weight=weight, ignore_index=-1)
+    opt = make_optimizer(optimizer, model.parameters(), lr, weight_decay)
+    if scheduler != "none" and not steps_per_epoch:
+        raise ValueError("a scheduler needs steps_per_epoch")
+    sched = make_scheduler(scheduler, opt, epochs * (steps_per_epoch or 0))
+    avg = make_ema(model, ema) if ema > 0 else None
+    final = avg.module if avg is not None else model       # the weights we validate and keep
+    loss_fn = nn.CrossEntropyLoss(weight=weight, ignore_index=-1, label_smoothing=label_smoothing)
     best, best_state, hist = -1.0, None, []
     for ep in range(epochs):
         model.train()
@@ -123,12 +134,16 @@ def train_model(model, batches_fn, val_fn, epochs, lr=2e-3, weight=None, log=pri
             loss.backward()
             nn.utils.clip_grad_norm_(model.parameters(), 1.0)
             opt.step()
+            if sched is not None:
+                sched.step()
+            if avg is not None:
+                avg.update_parameters(model)
             tot += loss.item(); nb += 1
-        vf1 = val_fn(model)
+        vf1 = val_fn(final)
         hist.append({"epoch": ep, "loss": tot / max(nb, 1), "val_macro_f1": vf1, "sec": time.time() - t0})
         log(f"epoch {ep}: loss {tot / max(nb, 1):.4f}  val macro-F1 {vf1:.4f}  ({time.time() - t0:.0f}s)")
         if vf1 > best:
-            best, best_state = vf1, {k: v.clone() for k, v in model.state_dict().items()}
+            best, best_state = vf1, {k: v.clone() for k, v in final.state_dict().items()}
     model.load_state_dict(best_state)
     return hist
 

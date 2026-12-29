@@ -96,6 +96,22 @@ class TCNClassifier(nn.Module):
         return self.enc(x, valid, torch.zeros_like(valid))
 
 
+class DeepMLP(nn.Module):
+    """Deeper per-flow classifier: 4 hidden layers by default (FlowMLP has 2), each
+    Linear, LayerNorm, GELU, Dropout. Still one flow at a time, no context."""
+
+    def __init__(self, f, n_classes, hidden=(256, 256, 128, 64), dropout=0.2):
+        super().__init__()
+        layers, d = [], f
+        for h in hidden:
+            layers += [nn.Linear(d, h), nn.LayerNorm(h), nn.GELU(), nn.Dropout(dropout)]
+            d = h
+        self.net = nn.Sequential(*layers, nn.Linear(d, n_classes))
+
+    def forward(self, x):
+        return self.net(x)
+
+
 class FlowMLP(nn.Module):
     """Per-flow baseline with no context."""
 
