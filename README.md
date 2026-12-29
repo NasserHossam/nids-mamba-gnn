@@ -145,6 +145,26 @@ python -m scripts.summarize_supervised --fuse mamba_gan,transformer_none,vmamba_
 
 Models: `mlp`, `tcn`, `transformer`, `mamba`, `vmamba`, `gnn`. Balancing: `none`, `weights`, `smote`, `gan`. Add `--quick` for a small smoke run. Each run writes `results/supervised/<model>_<arm>_s<seed>.json`; test-set probabilities (`preds/`), synthetic flows and logs are git-ignored.
 
+### Deeper MLP and optimizer options
+
+`mlp_deep` has 4 hidden layers (256, 256, 128, 64) with LayerNorm, GELU and dropout; `mlp` stays the 2-layer baseline. These options work with every model:
+
+| Option | Values |
+|---|---|
+| `--optimizer` | `adamw` (default), `adam`, `nadam`, `radam`, `rmsprop`, `sgd`, `lion` |
+| `--scheduler` | `none` (default), `cosine` (with warmup), `onecycle` |
+| `--lr`, `--weight-decay` | the default learning rate depends on the optimizer |
+| `--ema`, `--label-smoothing` | off by default; try 0.999 and 0.05 |
+| `--hidden`, `--dropout` | `mlp_deep` only |
+
+```bash
+python -m scripts.run_supervised --model mlp_deep --optimizer lion --scheduler cosine
+python -m scripts.tune_optimizers --model mlp_deep --seeds 11,12,13   # compare all, pick on validation
+sh scripts/run_optim.sh                                               # the same on both splits
+```
+
+The defaults reproduce the setup of the results above. Non-default options are added to the output file name. No results for these options are reported yet.
+
 ## Limitations
 
 - One dataset. On later traffic (time-ordered split) macro-F1 drops to about 0.4, so the headline numbers hold only for traffic like the training period.
