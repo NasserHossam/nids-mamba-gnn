@@ -1,0 +1,30 @@
+{
+  "mlp": {
+    "optimizer": "radam",
+    "scheduler": "cosine"
+  },
+  "mlp_deep": {
+    "optimizer": "sgd",
+    "scheduler": "none"
+  },
+  "gnn": {
+    "optimizer": "lion",
+    "scheduler": "none"
+  },
+  "tcn": {
+    "optimizer": "radam",
+    "scheduler": "cosine"
+  },
+  "transformer": {
+    "optimizer": "adamw",
+    "scheduler": "cosine"
+  },
+  "mamba": {
+    "optimizer": "lion",
+    "scheduler": "none"
+  },
+  "vmamba": {
+    "optimizer": "adamw",
+    "scheduler": "none"
+  }
+}
