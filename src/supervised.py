@@ -17,7 +17,7 @@ FEATURES = ['L4_DST_PORT', 'PROTOCOL', 'L7_PROTO', 'IN_BYTES', 'IN_PKTS', 'OUT_B
             'MAX_IP_PKT_LEN', 'SRC_TO_DST_SECOND_BYTES', 'DST_TO_SRC_SECOND_BYTES',
             'SRC_TO_DST_AVG_THROUGHPUT', 'DST_TO_SRC_AVG_THROUGHPUT', 'NUM_PKTS_UP_TO_128_BYTES',
             'NUM_PKTS_128_TO_256_BYTES', 'TCP_WIN_MAX_IN', 'TCP_WIN_MAX_OUT', 'DNS_QUERY_ID',
-            'DNS_QUERY_TYPE', 'DNS_TTL_ANSWER']           # feature set v2 (28 columns)
+            'DNS_QUERY_TYPE', 'DNS_TTL_ANSWER']           # NetFlow v2 features (28 columns)
 F_DIM = len(FEATURES)
 SPLITS = ("random", "time")   # how pool slices are assigned to train / val / test
 

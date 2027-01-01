@@ -73,12 +73,12 @@ class EGraphSAGE(nn.Module):
         self.head = nn.Sequential(nn.Linear(2 * d + f, d), nn.ReLU(), nn.Dropout(0.1), nn.Linear(d, n_classes))
 
     def forward(self, src, dst, x, n):
-        h = torch.ones(n, self.f)
+        h = x.new_ones(n, self.f)
         s = torch.cat([src, dst]); t = torch.cat([dst, src]); e = torch.cat([x, x])
-        deg = torch.zeros(n).index_add_(0, t, torch.ones(len(t))).clamp(min=1).unsqueeze(1)
+        deg = x.new_zeros(n).index_add_(0, t, x.new_ones(len(t))).clamp(min=1).unsqueeze(1)
         for msg, upd in zip(self.msg, self.upd):
             m = torch.relu(msg(torch.cat([h[s], e], 1)))
-            agg = torch.zeros(n, m.shape[1]).index_add_(0, t, m) / deg
+            agg = m.new_zeros(n, m.shape[1]).index_add_(0, t, m) / deg
             h = torch.relu(upd(torch.cat([h, agg], 1)))
         return self.head(torch.cat([h[src], h[dst], x], 1))
 
